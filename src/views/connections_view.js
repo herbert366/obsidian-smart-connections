@@ -6,9 +6,42 @@ export class ConnectionsView extends SmartObsidianView {
   static get display_text() { return 'Connections'; }
   static get icon_name() { return 'smart-connections'; }
 
+  constructor(leaf, plugin) {
+    super(leaf, plugin);
+    this.paused = false;
+    this.connections_target_history = [];
+  }
+
+  set_paused(paused) {
+    this.paused = Boolean(paused);
+    this._pause_control_update?.(this.paused);
+    return this.paused;
+  }
+
+  async toggle_paused() {
+    const paused = this.set_paused(!this.paused);
+    if (!paused) await this.render_view(this.app.workspace.getActiveFile()?.path);
+    return paused;
+  }
+
+  select_target(target, { event_source = 'connections_view.select_target' } = {}) {
+    if (!target?.key) return false;
+
+    const source_key = String(target.key).split('#')[0];
+    this.connections_target_history = [
+      source_key,
+      ...this.connections_target_history.filter((key) => key !== source_key),
+    ].slice(0, 10);
+    this.set_paused(true);
+    this._last_target_event_source = event_source;
+    return this.render_view(target);
+  }
+
   register_plugin_events() {
     this.plugin.registerEvent(
-      this.app.workspace.on('file-open', (file) => file && this.render_view(file.path))
+      this.app.workspace.on('file-open', (file) => {
+        if (!this.paused && file) this.render_view(file.path);
+      })
     );
     this.plugin.registerEvent(this.app.workspace.on('active-leaf-change', (leaf) => {
       if (leaf.view instanceof this.constructor) {
@@ -16,7 +49,7 @@ export class ConnectionsView extends SmartObsidianView {
         if ((typeof this.container.checkVisibility === 'function') && (this.container.checkVisibility() === false)) {
           return console.log("Connections view event: active-leaf-change: not visible, skipping");
         }
-        if(Platform.isMobile && this.plugin.app.workspace.activeLeaf.view.constructor.view_type === this.constructor.view_type) {
+        if (!this.paused && (!Platform.isMobile || this.plugin.app.workspace.activeLeaf?.view?.constructor?.view_type === this.constructor.view_type)) {
           this.render_view();
           return;
         }
@@ -26,6 +59,7 @@ export class ConnectionsView extends SmartObsidianView {
 
   /* ------------------------------------------------------------------ */
   async render_view(target = null, container = this.container) {
+    if (target === null && this.paused) return;
     if (container.checkVisibility?.() === false) return;
     if (!target) target = this.app.workspace.getActiveFile()?.path;
     if (!target) {
@@ -93,6 +127,12 @@ export class ConnectionsView extends SmartObsidianView {
       return;
     }
 
+    const source_key = String(entity.key).split('#')[0];
+    this.connections_target_history = [
+      source_key,
+      ...this.connections_target_history.filter((key) => key !== source_key),
+    ].slice(0, 10);
+
     const frag = await this.env.render_component('connections', entity, {
       attribution: this.attribution,
       view: this /* hand back reference for heavy refresh */
@@ -106,12 +146,26 @@ export class ConnectionsView extends SmartObsidianView {
   async refresh() {
     const key = this.container.querySelector('.sc-list')?.dataset.key;
     if (!key) return;
-    const entity = this.env.smart_sources.get(key);
+    const collection = key.includes('#')
+      ? this.env.smart_blocks
+      : this.env.smart_sources;
+    const entity = collection?.get?.(key) || collection?.items?.[key];
     if (!entity) return;
-    await entity.read();
-    entity.queue_import();
-    await entity.collection.process_source_import_queue();
-    this.render_view(entity.key);
+    // Blocks import via their source, so refresh resolves to a source-level entity, processes the
+    // sources collection import queue, and re-renders the original target key (block or source).
+    const source_entity = entity.source_key
+      ? (
+        entity.source
+        || entity.env.smart_sources.get?.(entity.source_key)
+        || entity.env.smart_sources.items?.[entity.source_key]
+        || entity
+      )
+      : entity;
+    this.env.connections_cache = {};
+    await source_entity.read();
+    source_entity.queue_import();
+    await source_entity.collection?.process_source_import_queue?.();
+    this.render_view(key);
   }
 
 }

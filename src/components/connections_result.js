@@ -3,6 +3,12 @@ import { register_block_hover_popover } from 'obsidian-smart-env/utils/register_
 import { handle_drag_result } from '../utils/drag.js';
 import { get_block_display_name } from 'smart-blocks/utils/get_block_display_name.js';
 import { get_item_display_name } from 'smart-collections/utils/get_item_display_name.js';
+import { get_result_kind, get_result_score } from '../utils/select_connection_results.js';
+
+function format_score(score) {
+  if (typeof score === 'number' && Number.isFinite(score)) return score.toFixed(2);
+  return String(score ?? '');
+}
 
 /**
  * Builds the HTML string for the result component.
@@ -13,8 +19,9 @@ import { get_item_display_name } from 'smart-collections/utils/get_item_display_
  */
 export async function build_html(result, opts = {}) {
   const item = result.item;
-  const score = result.score; // Extract score from opts
-  const display_name = get_item_name(item, opts);
+  const score = get_result_score(result); // honor score_display
+  const result_kind = get_result_kind(item);
+  const display_name = get_result_name(item, opts);
   
   return `<div class="temp-container">
     <div
@@ -22,14 +29,14 @@ export async function build_html(result, opts = {}) {
       data-path="${item.path.replace(/"/g, '&quot;')}"
       data-link="${item.link?.replace(/"/g, '&quot;') || ''}"
       data-collection="${item.collection_key}"
-      data-score="${score}"
+      data-score="${score ?? ''}"
       data-key="${item.key}"
       draggable="true"
     >
       <span class="header">
         ${this.get_icon_html('right-triangle')}
-        <a class="sc-result-file-title" href="#" title="${item.path.replace(/"/g, '&quot;')}" draggable="true">
-          <small>${[score?.toFixed(2), display_name].join(' | ')}</small>
+        <a class="sc-result-file-title" href="#" title="${result_kind} similarity result: ${item.path.replace(/"/g, '&quot;')}" draggable="true">
+          <small>${format_score(score)} | <span class="sc-result-kind" aria-label="${result_kind} similarity">${result_kind}</span> | ${display_name}</small>
         </a>
       </span>
       <ul draggable="true">
@@ -226,6 +233,15 @@ export function process_for_rendering(content) {
   // prevent link embedding
   if (content.includes('![[')) content = content.replace(/\!\[\[/g, '! [[');
   return content;
+}
+
+function get_result_name(item, opts) {
+  if (get_result_kind(item) === 'Whole note') {
+    const show_full_path = opts.connections_settings?.show_full_path
+      ?? item.env.settings.smart_view_filter.show_full_path;
+    return get_item_display_name(item.source_key, show_full_path);
+  }
+  return get_item_name(item, opts);
 }
 
 function get_item_name(item, opts) {

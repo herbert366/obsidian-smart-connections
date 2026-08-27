@@ -38,6 +38,7 @@ import { add_smart_dice_icon } from "./utils/add_icons.js";
 import { toggle_plugin_ribbon_icon } from "./utils/toggle_plugin_ribbon_icon.js";
 import { determine_installed_at } from "./utils/determine_installed_at.js";
 import { build_connections_codeblock } from "./utils/build_connections_codeblock.js";
+import { ensure_protocol_handlers } from "./utils/ensure_protocol_handlers.js";
 
 export default class SmartConnectionsPlugin extends Plugin {
 
@@ -82,6 +83,7 @@ export default class SmartConnectionsPlugin extends Plugin {
   get api() { return this._api; }
   onload() {
     this.app.workspace.onLayoutReady(this.initialize.bind(this)); // initialize when layout is ready
+    ensure_protocol_handlers(this.app); // bridge legacy plural collection for pinned deps
     SmartEnv.create(this); // IMPORTANT: works on mobile without this.smart_env_config as second arg
     this.register_views();
     SmartChatView.register_view(this);

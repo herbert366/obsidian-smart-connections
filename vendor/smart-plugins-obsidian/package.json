@@ -1,0 +1,12 @@
+{
+  "name": "smart-plugins-obsidian",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Local vendored utilities consumed by obsidian-smart-env/sc_oauth.js. The upstream brianpetro/smart-plugins-obsidian repo is private/deleted, so this directory is the canonical source.",
+  "main": "utils.js",
+  "exports": {
+    ".": "./utils.js",
+    "./utils.js": "./utils.js"
+  },
+  "license": "UNLICENSED"
+}

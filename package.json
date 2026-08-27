@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Link and chat with your notes using ChatGPT and embedding artificial intelligence from OpenAI.",
   "scripts": {
-    "build": "node esbuild.js",
+    "build": "node --preserve-symlinks esbuild.js",
     "release": "node release.js",
     "test": "npx ava --verbose"
   },
@@ -51,6 +51,7 @@
     "smart-instruct-model": "file:../jsbrains/smart-instruct-model",
     "smart-model": "file:../jsbrains/smart-model",
     "smart-notices": "file:../jsbrains/smart-notices",
+    "smart-plugins-obsidian": "file:vendor/smart-plugins-obsidian",
     "smart-settings": "file:../jsbrains/smart-settings",
     "smart-sources": "file:../jsbrains/smart-sources",
     "smart-utils": "file:../jsbrains/smart-utils",
@@ -63,7 +64,9 @@
       "*.test.js",
       "smart-chat/*.test.js",
       "src/*.test.js",
-      "src/utils/*.test.js"
+      "src/utils/*.test.js",
+      "src/components/*.test.js",
+      "!src/components/lookup.test.js"
     ],
     "require": []
   },

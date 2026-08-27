@@ -1,3 +1,13 @@
+import { Notice } from 'obsidian';
+import {
+  resolve_desired_limit,
+  resolve_candidate_limit,
+  select_connection_results,
+} from '../utils/select_connection_results.js';
+import { format_results_for_clipboard } from '../utils/format_results_for_clipboard.js';
+import { copy_to_clipboard } from 'smart-context-obsidian/src/utils/copy_to_clipboard.js';
+import { lookup_candidate_results } from '../utils/candidate_sampling.js';
+
 /**
  * Build parameters for lookup requests.
  * @param {string} query - Hypothetical user query.
@@ -27,6 +37,7 @@ export async function build_html(collection, opts = {}) {
   return `<div id="sc-lookup-view">
     <div class="sc-top-bar">
       <button class="sc-fold-toggle">${this.get_icon_html(expanded_view ? 'fold-vertical' : 'unfold-vertical')}</button>
+      <button class="sc-copy-results" title="Copy lookup results">${this.get_icon_html('copy')}</button>
     </div>
     <div class="sc-container">
       <h2>Smart Lookup</h2>
@@ -73,13 +84,41 @@ export async function render(collection, opts = {}) {
 export async function post_process(collection, frag, opts = {}) {
   const query_input = frag.querySelector('#query');
   const results_container = frag.querySelector('.sc-list');
+  const copy_results_button = frag.querySelector('.sc-copy-results');
+  let latest_results = [];
   const render_lookup = async (query, results_container) => {
-    const lookup_params = get_lookup_params(query, collection.env.settings, opts.filter);
-    const results = await collection.lookup(lookup_params);
+    // Clone the filter: the engine deletes filter.limit from the object it
+    // receives, so the caller's filter must stay untouched.
+    const desired_limit = resolve_desired_limit(opts, collection.env);
+    const candidate_limit = resolve_candidate_limit(opts, collection.env);
+    const lookup_params = get_lookup_params(
+      query,
+      collection.env.settings,
+      { ...(opts.filter || {}), limit: candidate_limit }
+    );
+    const candidates = await lookup_candidate_results(collection, lookup_params, candidate_limit);
+    const selected = await select_connection_results(candidates, {
+      ...opts,
+      limit: desired_limit,
+    });
+    latest_results = Array.isArray(selected) ? selected : [];
     this.empty(results_container); // Clear previous results
-    const results_frag = await collection.env.render_component('connections_results', results, opts);
+    const results_frag = await collection.env.render_component('connections_results', latest_results, opts);
     Array.from(results_frag.children).forEach((elm) => results_container.appendChild(elm));
   }
+
+  copy_results_button?.addEventListener('click', async () => {
+    if (!latest_results.length) {
+      new Notice('No lookup results to copy.');
+      return;
+    }
+    const formatted_results = await format_results_for_clipboard(latest_results, opts);
+    await copy_to_clipboard(formatted_results);
+    copy_results_button.classList.add('sc-copied');
+    setTimeout(() => {
+      copy_results_button.classList.remove('sc-copied');
+    }, 1000);
+  });
   
   // Add debounced auto-submit functionality
   let timeout;
