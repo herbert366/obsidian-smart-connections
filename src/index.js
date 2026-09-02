@@ -39,6 +39,7 @@ import { toggle_plugin_ribbon_icon } from "./utils/toggle_plugin_ribbon_icon.js"
 import { determine_installed_at } from "./utils/determine_installed_at.js";
 import { build_connections_codeblock } from "./utils/build_connections_codeblock.js";
 import { ensure_protocol_handlers } from "./utils/ensure_protocol_handlers.js";
+import { RelativeConnectionsModal } from './views/relative_connections_modal.js';
 
 export default class SmartConnectionsPlugin extends Plugin {
 
@@ -100,6 +101,7 @@ export default class SmartConnectionsPlugin extends Plugin {
   }
 
   async initialize() {
+    this.register_relative_connections_menu();
     await this.load_new_user_state();
     // SmartSettings.create_sync(this);
     this.smart_connections_view = null;
@@ -129,6 +131,23 @@ export default class SmartConnectionsPlugin extends Plugin {
       this.app.setting.removeSettingTab('smart-chat');
     });
     console.log("Smart Chat is registered");
+  }
+
+  register_relative_connections_menu() {
+    if (this.relative_connections_menu_registered) return;
+    this.relative_connections_menu_registered = true;
+    this.registerEvent(this.app.workspace.on('editor-menu', (menu, editor, view) => {
+      const query = editor?.getSelection?.()?.trim();
+      const file = view?.file || this.app.workspace.getActiveFile();
+      if (!query || !file) return;
+
+      menu.addItem((item) => {
+        item
+          .setTitle('Encontrar notas relacionadas e adicionar ao relative')
+          .setIcon('link')
+          .onClick(() => new RelativeConnectionsModal(this.app, this, file, query).open());
+      });
+    }));
   }
 
   /**
@@ -240,6 +259,18 @@ export default class SmartConnectionsPlugin extends Plugin {
   }
 
   add_commands() {
+    this.addCommand({
+      id: 'find-relative-connections',
+      name: 'Find: Related notes for selection',
+      editorCheckCallback: (checking, editor, view) => {
+        const query = editor?.getSelection?.()?.trim();
+        const file = view?.file || this.app.workspace.getActiveFile();
+        if (checking) return Boolean(query && file);
+        if (!query || !file) return;
+        new RelativeConnectionsModal(this.app, this, file, query).open();
+      },
+    });
+
     this.addCommand({
       id: "smart-connections-random",
       name: "Open: Random note from connections",
