@@ -23,6 +23,7 @@ import { ConnectionsItemView } from "./views/connections_item_view.js";
 import { connections_footer_plugin } from './views/connections_footer_deco.js';
 import { ConnectionsFooterView } from './views/connections_footer_view.js';
 import { register_smart_connections_codeblock } from "./views/connections_codeblock.js";
+import { RelativeConnectionsModal } from './views/relative_connections_modal.js';
 
 export default class SmartConnectionsPlugin extends SmartPlugin {
   SmartEnv = SmartEnv;
@@ -66,6 +67,7 @@ export default class SmartConnectionsPlugin extends SmartPlugin {
   }
 
   async initialize() {
+    this.register_relative_connections_menu();
     this.register_ribbon_actions();
     this.smart_connections_view = null;
     this.is_new_user().then(async (is_new) => {
@@ -95,6 +97,38 @@ export default class SmartConnectionsPlugin extends SmartPlugin {
     }
     this.toggled_footer_connections();
     await this.check_for_updates();
+  }
+
+  /**
+   * Add selected-text semantic lookup to Obsidian's editor context menu.
+   * Results are written to the current note's `relative` frontmatter list.
+   */
+  register_relative_connections_menu() {
+    if (this.relative_connections_menu_registered) return;
+    this.relative_connections_menu_registered = true;
+    this.addCommand({
+      id: 'find-relative-connections',
+      name: 'Find: Related notes for selection',
+      editorCheckCallback: (checking, editor, view) => {
+        const query = editor?.getSelection?.()?.trim();
+        const file = view?.file || this.app.workspace.getActiveFile();
+        if (checking) return Boolean(query && file);
+        if (!query || !file) return;
+        new RelativeConnectionsModal(this.app, this, file, query).open();
+      },
+    });
+    this.registerEvent(this.app.workspace.on('editor-menu', (menu, editor, view) => {
+      const query = editor?.getSelection?.()?.trim();
+      const file = view?.file || this.app.workspace.getActiveFile();
+      if (!query || !file) return;
+
+      menu.addItem((item) => {
+        item
+          .setTitle('Encontrar notas relacionadas e adicionar ao relative')
+          .setIcon('link')
+          .onClick(() => new RelativeConnectionsModal(this.app, this, file, query).open());
+      });
+    }));
   }
 
   get settings() { return this.env?.settings || {}; }
