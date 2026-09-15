@@ -1,6 +1,6 @@
 {
   "name": "obsidian-smart-connections",
-  "version": "3.0.85",
+  "version": "3.0.89",
   "type": "module",
   "description": "Link and chat with your notes using ChatGPT and embedding artificial intelligence from OpenAI.",
   "scripts": {
@@ -66,6 +66,7 @@
       "src/*.test.js",
       "src/utils/*.test.js",
       "src/components/*.test.js",
+      "cli/*.test.js",
       "!src/components/lookup.test.js"
     ],
     "require": []

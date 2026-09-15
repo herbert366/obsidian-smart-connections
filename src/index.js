@@ -40,6 +40,8 @@ import { determine_installed_at } from "./utils/determine_installed_at.js";
 import { build_connections_codeblock } from "./utils/build_connections_codeblock.js";
 import { ensure_protocol_handlers } from "./utils/ensure_protocol_handlers.js";
 import { RelativeConnectionsModal } from './views/relative_connections_modal.js';
+import { SimilarityReviewView } from './views/similarity_review_view.js';
+import { SimilarityReviewManager } from './similarity_review_manager.js';
 
 export default class SmartConnectionsPlugin extends Plugin {
 
@@ -51,6 +53,7 @@ export default class SmartConnectionsPlugin extends Plugin {
       SmartChatGPTView,
       // SmartPrivateChatView,
       ReleaseNotesView,
+      SimilarityReviewView,
     };
   }
 
@@ -96,6 +99,7 @@ export default class SmartConnectionsPlugin extends Plugin {
   // async onload() { this.app.workspace.onLayoutReady(this.initialize.bind(this)); } // initialize when layout is ready
   onunload() {
     console.log("unloading plugin");
+    this.similarity_review?.detach();
     this.env?.unload_main?.(this);
     this.notices?.unload();
   }
@@ -122,6 +126,10 @@ export default class SmartConnectionsPlugin extends Plugin {
       }, 1000);
     }
     await SmartEnv.wait_for({ loaded: true });
+    const similarity_review = new SimilarityReviewManager(this, this.env);
+    await similarity_review.load();
+    similarity_review.attach();
+    this.similarity_review = similarity_review;
     await this.migrate_last_version_from_localStorage();
     await this.check_for_updates();
     this.new_user();

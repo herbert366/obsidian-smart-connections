@@ -1,4 +1,4 @@
-import { Modal, Notice } from 'obsidian';
+import { MarkdownRenderer, Modal, Notice, setIcon } from 'obsidian';
 import {
   add_relative_links,
   item_relative_note_name,
@@ -7,6 +7,8 @@ import {
 } from '../utils/relative_links.js';
 import { lookup_candidate_results } from '../utils/candidate_sampling.js';
 import { select_connection_results } from '../utils/select_connection_results.js';
+import { format_results_for_clipboard } from '../utils/format_results_for_clipboard.js';
+import { copy_to_clipboard } from 'smart-context-obsidian/src/utils/copy_to_clipboard.js';
 
 export class RelativeConnectionsModal extends Modal {
   constructor(app, plugin, file, query) {
@@ -19,7 +21,26 @@ export class RelativeConnectionsModal extends Modal {
   }
 
   async onOpen() {
-    this.titleEl.setText('Notas relacionadas');
+    this.titleEl.empty();
+    this.titleEl.createSpan({ text: 'Notas relacionadas' });
+    const copy_button = this.titleEl.createEl('button', {
+      cls: 'sc-relative-copy-button clickable-icon',
+      attr: {
+        'aria-label': 'Copiar notas relacionadas',
+        title: 'Copiar notas relacionadas',
+      },
+    });
+    setIcon(copy_button, 'copy');
+    copy_button.addEventListener('click', async () => {
+      if (!this.results.length) {
+        new Notice('Nenhuma nota relacionada para copiar.');
+        return;
+      }
+      const formatted_results = await format_results_for_clipboard(this.results);
+      await copy_to_clipboard(formatted_results);
+      copy_button.classList.add('sc-copied');
+      setTimeout(() => copy_button.classList.remove('sc-copied'), 1000);
+    });
     this.contentEl.setText('Procurando notas relacionadas...');
 
     try {
@@ -49,6 +70,7 @@ export class RelativeConnectionsModal extends Modal {
           if (!link || unique_results.has(link)) return;
           unique_results.set(link, {
             link,
+            item: result.item,
             title: get_link_title(link),
             score: result.score,
             source_key: result.item.key.split('#')[0],
@@ -77,22 +99,38 @@ export class RelativeConnectionsModal extends Modal {
     });
     const list = this.contentEl.createEl('div', { cls: 'sc-relative-results' });
     this.results.forEach((result, index) => {
-      const label = list.createEl('label', { cls: 'sc-relative-result' });
-      const checkbox = label.createEl('input', { type: 'checkbox' });
+      const item = list.createDiv({ cls: 'sc-relative-result' });
+      const checkbox = item.createEl('input', {
+        type: 'checkbox',
+        attr: { 'aria-label': `Selecionar ${result.title.note} para relative` },
+      });
       checkbox.addEventListener('change', () => {
         if (checkbox.checked) this.selected.add(index);
         else this.selected.delete(index);
       });
-      const title = label.createDiv({ cls: 'sc-relative-result-title' });
-      title.setText(result.title.note);
+      const disclosure = item.createEl('details', { cls: 'sc-relative-result-disclosure' });
+      const summary = disclosure.createEl('summary');
+      summary.createSpan({ cls: 'sc-relative-result-chevron', text: '›', attr: { 'aria-hidden': 'true' } });
+      summary.createSpan({ cls: 'sc-relative-result-title', text: result.title.note });
       if (result.title.block) {
-        label.createDiv({
+        summary.createSpan({
           cls: 'sc-relative-result-block',
           text: `Bloco: ${result.title.block}`,
         });
       }
       const score = Number.isFinite(result.score) ? result.score.toFixed(2) : '';
-      if (score) label.createDiv({ cls: 'sc-relative-result-score', text: `similaridade ${score}` });
+      if (score) summary.createSpan({ cls: 'sc-relative-result-score', text: `similaridade ${score}` });
+
+      const note_content = disclosure.createDiv({ cls: 'sc-relative-result-content' });
+      disclosure.addEventListener('toggle', () => {
+        if (disclosure.open && !note_content.dataset.loaded) {
+          this.render_note_content(note_content, result.source_key);
+        }
+      });
+      item.addEventListener('click', (event) => {
+        if (event.target === checkbox || event.target.closest('.sc-relative-result-content, summary')) return;
+        disclosure.open = !disclosure.open;
+      });
     });
 
     const actions = this.contentEl.createDiv({ cls: 'modal-button-container' });
@@ -101,6 +139,28 @@ export class RelativeConnectionsModal extends Modal {
       cls: 'mod-cta',
     });
     add_button.addEventListener('click', () => this.add_links());
+  }
+
+  async render_note_content(container, source_key) {
+    container.dataset.loaded = 'loading';
+    container.setText('Carregando conteúdo da nota...');
+    const file = this.app.vault.getAbstractFileByPath(source_key);
+    if (!file) {
+      container.dataset.loaded = 'error';
+      container.setText('Não foi possível carregar o conteúdo desta nota.');
+      return;
+    }
+
+    try {
+      const content = await this.app.vault.cachedRead(file);
+      container.empty();
+      await MarkdownRenderer.render(this.app, content, container, source_key, this);
+      container.dataset.loaded = 'true';
+    } catch (error) {
+      console.error('[Smart Connections] related note preview failed', error);
+      container.dataset.loaded = 'error';
+      container.setText('Não foi possível carregar o conteúdo desta nota.');
+    }
   }
 
   async add_links() {

@@ -897,6 +897,15 @@ div.workspace-leaf-content[data-type^="smart-"] {
   color: var(--text-muted);
 }
 
+.sc-relative-copy-button {
+  margin-left: auto;
+  color: var(--text-muted);
+}
+
+.sc-relative-copy-button.sc-copied {
+  color: var(--text-accent);
+}
+
 .sc-relative-results {
   display: flex;
   flex-direction: column;
@@ -914,7 +923,6 @@ div.workspace-leaf-content[data-type^="smart-"] {
   padding: 0.65rem 0.75rem;
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-s);
-  cursor: pointer;
 }
 
 .sc-relative-result:hover,
@@ -925,6 +933,34 @@ div.workspace-leaf-content[data-type^="smart-"] {
 
 .sc-relative-result input {
   margin-top: 0.2rem;
+}
+
+.sc-relative-result-disclosure {
+  min-width: 0;
+}
+
+.sc-relative-result-disclosure > summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  cursor: pointer;
+  list-style: none;
+}
+
+.sc-relative-result-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.sc-relative-result-chevron {
+  margin: -0.1rem 0.25rem 0 0;
+  color: var(--text-muted);
+  font-size: 1.2em;
+  line-height: 1.1;
+  transition: transform 120ms ease;
+}
+
+.sc-relative-result-disclosure[open] .sc-relative-result-chevron {
+  transform: rotate(90deg);
 }
 
 .sc-relative-result-title {
@@ -942,7 +978,129 @@ div.workspace-leaf-content[data-type^="smart-"] {
   overflow-wrap: anywhere;
 }
 
+.sc-relative-result-content {
+  margin: 0.75rem 0 0.25rem 1.35rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--background-modifier-border);
+  color: var(--text-normal);
+  line-height: 1.5;
+}
+
+.sc-relative-result-content p:first-child {
+  margin-top: 0;
+}
+
+.sc-relative-result-content p:last-child {
+  margin-bottom: 0;
+}
+
 .sc-relative-result-score {
   margin-top: 0.2rem;
   color: var(--text-faint);
+}
+
+/* Semantic similarity review inbox */
+.sc-similarity-review-title {
+  margin-bottom: 0.35rem;
+}
+
+.sc-similarity-review-explanation,
+.sc-similarity-review-empty,
+.sc-similarity-review-loading,
+.sc-similarity-review-error {
+  color: var(--text-muted);
+}
+
+.sc-similarity-review-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+.sc-similarity-review-controls label {
+  font-weight: var(--font-medium);
+}
+
+.sc-similarity-review-controls input,
+.sc-similarity-review-controls select,
+.sc-similarity-review-controls button,
+.sc-similarity-review-decision {
+  min-height: 2rem;
+}
+
+.sc-similarity-review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-bottom: 2rem;
+}
+
+.sc-similarity-review-card {
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-primary);
+}
+
+.sc-similarity-review-card:focus-within,
+.sc-similarity-review-card:hover {
+  border-color: var(--text-accent);
+}
+
+.sc-similarity-review-card-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem;
+  margin: 0;
+  font-size: var(--font-ui-medium);
+}
+
+.sc-similarity-review-note-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--link-color);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.sc-similarity-review-note-link:hover,
+.sc-similarity-review-note-link:focus-visible {
+  color: var(--link-color-hover);
+  text-decoration: underline;
+}
+
+.sc-similarity-review-meta {
+  margin-top: 0.35rem;
+  color: var(--text-muted);
+  font-size: var(--font-small);
+}
+
+.sc-similarity-review-preview {
+  margin: 0.75rem 0 0;
+  color: var(--text-normal);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.sc-similarity-review-decision {
+  margin-top: 0.85rem;
+  max-width: 100%;
+}
+
+@media (max-width: 600px) {
+  .sc-similarity-review-controls > * {
+    max-width: 100%;
+  }
+
+  .sc-similarity-review-controls input,
+  .sc-similarity-review-controls select,
+  .sc-similarity-review-controls button {
+    flex: 1 1 8rem;
+  }
 }
