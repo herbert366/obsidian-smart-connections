@@ -75,3 +75,43 @@ runtime as in the shipped bundle. No secrets are stored in source.
 
 - `DEFAULT_OPEN_ROUTER_API_KEY` is defined as `JSON.stringify(env ?? '')` so the esbuild `define` always receives a string.
 - OAuth import/install flow (`sc_oauth.js`) bundles unchanged, preserving historical OAuth behavior.
+
+## Headless semantic queries
+
+The read-only CLI in `cli/smart-connections.mjs` reads the existing
+`.smart-env/multi` AJSON index and does not require Obsidian:
+
+```powershell
+node --preserve-symlinks cli/smart-connections.mjs status --vault <vault>
+node --preserve-symlinks cli/smart-connections.mjs connections --vault <vault> --note <relative-note>
+node --preserve-symlinks cli/smart-connections.mjs similarity --vault <vault> --note <relative-note> --compare <relative-note>
+node --preserve-symlinks cli/smart-connections.mjs lookup --vault <vault> --query <text>
+```
+
+`connections` compares a persisted note embedding; `lookup` embeds a text
+hypothesis and searches the persisted vectors. Query embedding uses the
+configured provider and `SMART_CONNECTIONS_API_KEY` when applicable. All
+results are JSON. Vault query commands are read-only; `deduplicate` is the
+exception because it rewrites the file passed to `--path`.
+
+To remove repeated result blocks from a copied file without spending LLM
+tokens, use the deterministic `deduplicate` command:
+
+```powershell
+node --preserve-symlinks cli/smart-connections.mjs deduplicate --path <file> --dry-run
+node --preserve-symlinks cli/smart-connections.mjs deduplicate --path <file>
+```
+
+It accepts an envelope delimited by `---notas---` and `---/notas---` (or
+`---\notas---`) containing one or more `titulo nota:` entries. Deduplication
+uses the part before the first `>` as the note key, while preserving the full
+original title of the first entry. The configured aggregate notes
+`Conteúdos pra notas Ⅰ inserts` and `Frases para vida` are excluded. Order is
+preserved. Fenced `embed` blocks are replaced by
+`[tinha um embed de link aqui tirei]` to avoid carrying large external link
+metadata. The file is rewritten atomically, and the JSON report includes
+metadata. Fenced `vid` blocks with a `Title:` line are replaced by
+`[link do video, <Title>]`; videos without a title use
+`[tinha um link pra um video aqui]`. The file is rewritten atomically, and the
+JSON report includes character/byte sizes, note counts, and removed media
+counts.
